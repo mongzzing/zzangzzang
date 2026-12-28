@@ -360,9 +360,9 @@ body { background: var(--bg); font-family: var(--font); font-size: 14px; }
 /* 맡긴 글: 상태는 옅은 바탕 + 위 줄, 단계는 번호 동그라미 */
 .ticket { padding: 12px 14px; gap: 10px; }
 .ticket.ask { border-color: var(--line); border-top: 2px solid var(--alert); }
-.chip { border-radius: 2px; padding: 1px 8px; background: #f5f5f5; color: var(--soft); border-top: 2px solid #c8c8c8; }
-.chip.ready { background: var(--good-tint); color: var(--good); border-top-color: var(--good); }
-.chip.need { background: var(--alert-tint); color: var(--alert); border-top-color: var(--alert); }
+.chip { border-radius: 2px; padding: 1px 8px; background: #f5f5f5; color: var(--soft); }
+.chip.ready { background: var(--good-tint); color: var(--good); }
+.chip.need { background: var(--alert-tint); color: var(--alert); }
 .steps { counter-reset: st; display: flex; gap: 6px; flex-wrap: wrap; }
 .steps li { counter-increment: st; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px 2px 3px; display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--soft); background: #fff; }
 .steps li::before { content: counter(st); width: 18px; height: 18px; border-radius: 50%; background: #e0e0e0; color: #fff; font-size: 11px; font-weight: 700; display: grid; place-items: center; }
@@ -382,7 +382,7 @@ body { background: var(--bg); font-family: var(--font); font-size: 14px; }
 .tile .t-ico svg { width: 40px; height: 40px; }
 .tile .t-name { font-size: 15px; font-weight: 600 !important; margin: 0; }
 .tile .t-desc { color: var(--soft); font-size: 12px; }
-.tile .t-status, .tile .t-status.todo { margin: 0; align-self: center; background: var(--alert-tint); color: var(--alert); border-top: 2px solid var(--alert); border-radius: 2px; padding: 1px 8px; font-weight: 600; }
+.tile .t-status, .tile .t-status.todo { margin: 0; align-self: center; background: var(--alert-tint); color: var(--alert); border-radius: 2px; padding: 1px 8px; font-weight: 600; }
 .tile.soon { border: 1px solid var(--line); background: #fff; cursor: default; }
 .tile.soon:hover { border-color: var(--line); background: #fff; }
 .tile.soon .t-ico { background: #c8c8c8; }
@@ -534,7 +534,7 @@ body { background: var(--bg); font-family: var(--font); font-size: 14px; }
 #p-table th, #p-table td { cursor: default; }
 #p-table td { height: 36px; }
 .p-c { text-align: center; }
-.chip.wait { background: var(--brand-tint); color: var(--brand-dark); border-top-color: var(--brand); }
+.chip.wait { background: var(--brand-tint); color: var(--brand-dark); }
 @media (max-width: 800px) {
   .posts { padding: 10px; }
   .p-sum { gap: 6px; }
