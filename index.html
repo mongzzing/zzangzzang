@@ -519,6 +519,33 @@ body { background: var(--bg); font-family: var(--font); font-size: 14px; }
   .columns { padding: 10px; gap: 10px; }
 }
 
+/* 가족 글 현황 */
+.posts { max-width: 900px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.posts[hidden] { display: none; }
+.p-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.p-card { display: flex; align-items: center; gap: 8px; min-width: 0; background: #fff; color: var(--text); border: 1px solid var(--line); border-top: 2px solid var(--line); border-radius: 4px; padding: 10px 12px; font: inherit; text-align: left; }
+.p-card:hover { background: #fafaff; }
+.p-card.on { background: var(--brand-tint); border-color: var(--brand); }
+.p-name { font-weight: 600; }
+.p-cnt { margin-left: auto; font-size: 13px; color: var(--soft); white-space: nowrap; }
+.p-cnt b { color: var(--text); }
+.p-wrap { background: #fff; border: 1px solid #c8c8c8; overflow-x: auto; }
+#p-table { width: 100%; }
+#p-table th, #p-table td { cursor: default; }
+#p-table td { height: 36px; }
+.p-c { text-align: center; }
+.chip.wait { background: var(--brand-tint); color: var(--brand-dark); border-top-color: var(--brand); }
+@media (max-width: 800px) {
+  .posts { padding: 10px; }
+  .p-sum { gap: 6px; }
+  .p-card { flex-wrap: wrap; gap: 4px 6px; padding: 8px; }
+  .p-card .avatar { width: 24px; height: 24px; }
+  .p-cnt { margin-left: 0; width: 100%; font-size: 12px; }
+  #p-table col:nth-child(1) { width: 48px !important; } #p-table col:nth-child(3) { width: 82px !important; } #p-table col:nth-child(4) { width: 52px !important; }
+  #p-table th, #p-table td { padding: 0 5px; }
+  #p-table td:nth-child(2) { white-space: normal; padding: 6px; line-height: 1.4; }
+}
+
 .btn { font-size: 16px; }
 </style>
 <meta name="theme-color" content="#ffffff">
@@ -554,6 +581,7 @@ body { background: var(--bg); font-family: var(--font); font-size: 14px; }
     <nav class="menus" id="menus" aria-label="메뉴"></nav>
     <nav class="subtabs" id="subtabs" role="tablist" aria-label="화면 바꾸기">
       <button class="tab" type="button" role="tab" id="tab-post" aria-selected="true">맡기기</button>
+      <button class="tab" type="button" role="tab" id="tab-posts" aria-selected="false">현황</button>
       <button class="tab" type="button" role="tab" id="tab-chat" aria-selected="false">채팅</button>
       <button class="tab" type="button" role="tab" id="tab-guide" aria-selected="false">내 지침</button>
     </nav>
@@ -651,6 +679,17 @@ body { background: var(--bg); font-family: var(--font); font-size: 14px; }
           <div class="tickets" id="list"></div>
         </section>
       </main>
+      <section class="posts" id="pane-posts" hidden>
+        <div class="p-sum" id="p-sum"></div>
+        <div class="p-wrap">
+          <table class="ztbl" id="p-table">
+            <colgroup><col style="width:76px"><col><col style="width:92px"><col style="width:84px"></colgroup>
+            <thead><tr><th>이름</th><th>글</th><th>상태</th><th>맡긴 날</th></tr></thead>
+            <tbody id="p-body"></tbody>
+          </table>
+        </div>
+        <p class="error" id="posts-error" role="alert"></p>
+      </section>
       <section class="pane" id="pane-chat" hidden>
         <p class="meta" id="chat-state"></p>
         <div class="card chat-log" id="chat-log" aria-live="polite"></div>
@@ -767,6 +806,7 @@ const mock = {
     '수림': [{ id: 'c1', place: '부산 돼지국밥 골목', photos: 18, createdAt: new Date(Date.now() - 36e5).toISOString(), step: 1, question: '주차장이 따로 있었어요?' }],
   },
   async getState() { return this.state; },
+  async getPosts() { const o = {}; Object.keys(this.state).forEach(n => { o[n] = this.state[n].map(t => ({ place: t.place, title: t.title || '', createdAt: t.createdAt, step: t.step, need: !!t.question })); }); return o; },
   async createItem() { return 'm' + Date.now(); },
   async uploadPhoto() { await new Promise(r => setTimeout(r, 200)); return true; },
   async finishItem() { return true; },
@@ -840,7 +880,7 @@ async function onGoogle(resp) {
 }
 function signedOut() {
   const old = pin;
-  pin = ''; me = ''; state = null;
+  pin = ''; me = ''; state = null; posts = null; postsWho = '';
   try { localStorage.removeItem('zz-pin'); localStorage.removeItem('zz-me'); } catch (e) { /* 없어도 됨 */ }
   stash.clear();
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
@@ -876,11 +916,62 @@ function enter(name) {
 
 function showTab(name) {
   tab = name;
-  ['post', 'chat', 'guide'].forEach(n => {
+  ['post', 'posts', 'chat', 'guide'].forEach(n => {
     $('tab-' + n).setAttribute('aria-selected', String(n === name));
     $('pane-' + n).hidden = n !== name;
   });
-  if (name !== 'post' && current && view === 'blog') loadChat();
+  if (name === 'posts') loadPosts();
+  else if (name !== 'post' && current && view === 'blog') loadChat();
+}
+
+/* ───────── 가족 글 현황 (누구나 봄: 장소·제목·상태만) ───────── */
+let posts = null, postsWho = '';
+const postState = t => t.step === 3 ? ['발행 완료', 'ready'] : t.need ? ['확인 필요', 'need'] : t.step === 2 ? ['발행 대기', 'wait'] : ['작성 중', ''];
+function renderPosts() {
+  if (!posts) { $('p-sum').replaceChildren(el('p', 'meta', '불러오는 중이에요.')); $('p-body').replaceChildren(); return; }
+  const names = Object.keys(PEOPLE).filter(n => posts[n]);
+  $('p-sum').replaceChildren(...names.map(n => {
+    const b = el('button', 'p-card' + (postsWho === n ? ' on' : ''));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(postsWho === n));
+    const done = posts[n].filter(t => t.step === 3).length;
+    const cnt = el('span', 'p-cnt');
+    cnt.append('발행 ', el('b', '', done), ' · 진행 ', el('b', '', posts[n].length - done));
+    b.append(avatar(n), el('span', 'p-name', n), cnt);
+    b.addEventListener('click', () => { postsWho = postsWho === n ? '' : n; renderPosts(); });
+    return b;
+  }));
+  const rows = names.filter(n => !postsWho || n === postsWho)
+    .flatMap(n => posts[n].map(t => ({ n, t })))
+    .sort((a, b) => a.t.createdAt < b.t.createdAt ? 1 : -1);
+  if (!rows.length) {
+    const td = el('td', 'empty', '아직 맡긴 글이 없어요.'); td.colSpan = 4;
+    const tr = el('tr'); tr.append(td); $('p-body').replaceChildren(tr);
+    return;
+  }
+  $('p-body').replaceChildren(...rows.map(({ n, t }) => {
+    const tr = el('tr'), post = el('td', '', t.title || t.place), st = el('td', 'p-c'), d = new Date(t.createdAt);
+    post.title = t.title ? t.place + '\n' + t.title : t.place;
+    const [label, cls] = postState(t);
+    st.append(el('span', 'chip ' + cls, label));
+    tr.append(el('td', 'p-c', n), post, st, el('td', 'p-c', (d.getMonth() + 1) + '/' + d.getDate()));
+    return tr;
+  }));
+}
+async function loadPosts() {
+  if (!posts) posts = stash.get('posts') || null;
+  $('posts-error').textContent = '';
+  renderPosts();
+  try {
+    const fresh = await call('getPosts', pin);
+    stash.put('posts', fresh);
+    if (same(fresh, posts)) return;
+    posts = fresh;
+    renderPosts();
+  } catch (e) {
+    if (!posts) $('p-sum').replaceChildren();
+    $('posts-error').textContent = '불러오지 못했어요. 잠시 뒤 다시 해 주세요.';
+  }
 }
 
 function renderChat(data) {
@@ -2134,7 +2225,7 @@ $('exprs').addEventListener('click', e => {
   if (t && $('exprs').classList.contains('hide-en')) t.classList.toggle('peek');
 });
 
-['post', 'chat', 'guide'].forEach(n => $('tab-' + n).addEventListener('click', () => showTab(n)));
+['post', 'posts', 'chat', 'guide'].forEach(n => $('tab-' + n).addEventListener('click', () => showTab(n)));
 $('chat-form').addEventListener('submit', async e => {
   e.preventDefault();
   const text = $('chat-text').value.trim();
