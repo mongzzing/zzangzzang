@@ -1013,6 +1013,7 @@ function signedOut() {
   pin = ''; me = ''; state = null; posts = null; postsWho = ''; FC.items = null; FC.ym = null; FC.seq++;
   try { localStorage.removeItem('zz-pin'); localStorage.removeItem('zz-me'); } catch (e) { /* 없어도 됨 */ }
   stash.clear();
+  history.replaceState(null, '', urlOf('home'));
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
   if (old) call('logout', old).catch(() => {});
   enter(null);
@@ -1038,7 +1039,7 @@ function enter(name) {
   $('guide').value = '';
   $('guide-saved').textContent = '';
   engData = null;
-  go('home');
+  startView();
   render();
   refresh();
   if (appOn('eng')) loadEng();
@@ -1374,17 +1375,34 @@ const APPS = [
 ];
 const appOn = id => APPS.some(a => a.id === id && !a.off && (!a.who || a.who.includes(current)));
 
+// 메뉴마다 주소가 따로 있다 (사용자 2026-12-31). 메인화면은 # 없는 원래 주소
+const HASH = { blog: '#blog', cal: '#calendar', eng: '#english', money: '#money' };
+const urlOf = v => location.pathname + location.search + (HASH[v] || '');
+const viewOfUrl = () => Object.keys(HASH).find(k => HASH[k] === location.hash) || 'home';
+// 처음 열 때: 주소에 적힌 화면으로. 새로고침이면 쌓인 칸을 그대로 쓰고, 링크로 왔으면 메인화면을 밑에 깐다
+function startView() {
+  const v = viewOfUrl();
+  if (v !== 'home' && history.state && history.state.zzApp === v) { go(v, true); return; }
+  if (v !== 'home') history.replaceState(null, '', urlOf('home'));
+  go(v);
+}
+
 function go(v, fromPop) {
   if (v !== 'home' && !appOn(v)) v = 'home';
   // 영어는 새로 만든 별도 화면(english.html)으로 연다
   // 수림은 옛 화면(오늘의 표현: 하루 2개 × 예문 3개) 그대로 (사용자 2026-11-23)
   if (v === 'eng' && !engX3()) { stopSpeak(); location.href = 'english.html?u=' + encodeURIComponent(current); return; }
-  // 뒤로가기: 앱에 들어가면 한 칸 쌓고, 뒤로 누르면 메인화면
+  // 뒤로가기: 앱에 들어가면 한 칸 쌓고, 뒤로 누르면 메인화면. up = 바로 앞 칸이 메인화면
   if (!fromPop) {
-    const inApp = !!(history.state && history.state.zzApp);
-    if (v !== 'home' && !inApp) history.pushState({ zzApp: v }, '');
-    else if (v !== 'home') history.replaceState({ zzApp: v }, '');
-    else if (inApp) { history.back(); return; }
+    const st = history.state, inApp = !!(st && st.zzApp);
+    if (v !== 'home' && !inApp) history.pushState({ zzApp: v, up: 1 }, '', urlOf(v));
+    else if (v !== 'home') history.replaceState({ zzApp: v, up: st.up }, '', urlOf(v));
+    else if (inApp && st.up) { history.back(); return; }
+    else if (inApp) history.pushState(null, '', urlOf('home'));
+    else if (location.hash) history.replaceState(null, '', urlOf('home'));
+  } else if (v === 'home' ? location.hash : !(history.state && history.state.zzApp === v)) {
+    // 주소를 직접 고치거나 즐겨찾기로 옮겨 온 칸
+    history.replaceState(v === 'home' ? null : { zzApp: v }, '', urlOf(v));
   }
   view = v;
   stopSpeak();
@@ -2400,8 +2418,7 @@ $('guide-form').addEventListener('submit', async e => {
     $('guide-save').disabled = false;
   }
 });
-addEventListener('popstate', () => { if (current) go(history.state && history.state.zzApp ? history.state.zzApp : 'home', true); });
-if (history.state && history.state.zzApp) history.replaceState(null, '');
+addEventListener('popstate', () => { if (current) go(viewOfUrl(), true); });
 $('me').addEventListener('click', () => { if (matchMedia('(max-width: 800px)').matches) $('logout').click(); });
 $('logout').addEventListener('click', () => { if (!busy && confirm('로그아웃할까요?')) { stopSpeak(); signedOut(); } });
 // 위 줄 시계
