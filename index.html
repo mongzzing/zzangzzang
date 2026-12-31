@@ -988,6 +988,8 @@ try { pin = localStorage.getItem('zz-pin') || ''; me = localStorage.getItem('zz-
 if (!pin || !PEOPLE[me]) { pin = ''; me = ''; }
 
 /* ───────── 구글 로그인 ───────── */
+// 짱짱이네 안드로이드 앱(android_app/)이 로그인하러 연 화면이면 주소에 ?app=<한 번 쓰는 번호> 가 있다. 열쇠를 여기 두지 않고 앱에 돌려준다
+const APP_LOGIN = (/[?&]app=([0-9a-f]{32})(?:&|$)/.exec(location.search) || [])[1];
 const GOOGLE_CLIENT_ID = '844433039962-n81u2qon10hipfdeg675pscc8mhbg620.apps.googleusercontent.com';
 let gsiDone = false;
 function gsiReady() {
@@ -1000,6 +1002,14 @@ async function onGoogle(resp) {
   $('pin-error').textContent = '';
   try {
     const r = await call('login', resp.credential);
+    if (APP_LOGIN) {
+      const link = 'intent://login?token=' + r.token + '&me=' + encodeURIComponent(r.person) + '&n=' + APP_LOGIN + '#Intent;scheme=zzangzzang;package=kr.zzangzzang.app;end';
+      const a = el('a', 'btn', '앱으로 돌아가기');
+      a.href = link;
+      $('gsi').replaceChildren(a);
+      location.href = link;
+      return;
+    }
     pin = r.token; me = r.person;
     try { localStorage.setItem('zz-pin', pin); localStorage.setItem('zz-me', me); } catch (e) { /* 저장 못 해도 동작 */ }
     enter(me);
@@ -1013,6 +1023,7 @@ function signedOut() {
   pin = ''; me = ''; state = null; posts = null; postsWho = ''; FC.items = null; FC.ym = null; FC.seq++;
   try { localStorage.removeItem('zz-pin'); localStorage.removeItem('zz-me'); } catch (e) { /* 없어도 됨 */ }
   stash.clear();
+  if (window.ZZApp) window.ZZApp.signedOut();
   history.replaceState(null, '', urlOf('home'));
   if (window.google && google.accounts) google.accounts.id.disableAutoSelect();
   if (old) call('logout', old).catch(() => {});
@@ -3198,7 +3209,7 @@ async function checkStatements() {
 
 
 // 로그인돼 있으면 바로 내 화면으로
-if (me) enter(me); else enter(null);
+if (me && !APP_LOGIN) enter(me); else enter(null);
 // 구글 로그인 스크립트가 이 코드보다 먼저 받아졌으면 여기서 버튼을 그린다
 gsiReady();
 setInterval(() => { if (!busy) refresh(); }, 60000);
